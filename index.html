@@ -13,34 +13,48 @@
       <header class="race-header">
         <div class="identity">
           <span class="wordmark">INVERT<span></span></span>
-          <span class="identity-caption">Orbital circuit</span>
+          <label class="instrument-label position" for="rank">Position <output id="rank" aria-live="off">4 / 6</output></label>
         </div>
         <div class="lap-instrument">
-          <label for="lap">Lap <output id="lap">01</output></label>
+          <label for="lap">Lap <output id="lap" aria-live="off">1 / 3</output></label>
           <progress id="track-position" max="1" value="0" aria-label="Lap progress"></progress>
-          <div class="lap-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="race-times">
+            <div><label for="lap-time">Time</label><output id="lap-time" aria-live="off">0:00.00</output></div>
+            <div><label for="best-time">Best</label><output id="best-time" aria-live="off">—</output></div>
+          </div>
         </div>
         <div class="polarity-instrument">
-          <span class="instrument-label">Polarity</span>
-          <div class="polarity-reading"><span class="polarity-icon" aria-hidden="true"></span><output id="polarity">TOPSIDE</output></div>
+          <button id="sound" class="sound-toggle" type="button" aria-pressed="true" aria-keyshortcuts="M">Sound on</button>
+          <div class="polarity-reading"><span class="polarity-icon" aria-hidden="true"></span><output id="polarity">SURFACE</output></div>
         </div>
       </header>
 
-      <div id="launch" class="launch-prompt"><kbd>W</kbd><span>Hold to launch</span></div>
+      <output id="countdown" class="countdown" aria-label="Race countdown">3</output>
+      <output id="race-notice" class="race-notice" hidden></output>
 
       <footer class="race-footer">
         <div class="speed-instrument">
-          <div class="speed-reading"><output id="speed" aria-label="Speed in kilometers per hour">000</output><span>km/h</span></div>
-          <output id="drive">CRUISE</output>
+          <div class="speed-reading"><output id="speed" aria-live="off" aria-label="Speed in kilometers per hour">000</output><span>KM/H</span></div>
         </div>
-        <div class="keyboard-guide" aria-label="Keyboard controls">
-          <div><kbd>W</kbd><kbd>S</kbd><span>Throttle / brake</span></div>
-          <div><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
-          <div><kbd>Space</kbd><span>Flip</span></div>
-          <div><kbd>Shift</kbd><span>Boost</span></div>
+        <p id="controls-hint" class="controls-hint">WASD / ARROWS · SPACE FLIP · SHIFT BOOST</p>
+        <div class="boost-instrument">
+          <div><label class="instrument-label" for="boost-energy">Boost</label><output id="boost-value" aria-live="off">100%</output></div>
+          <progress id="boost-energy" max="100" value="100"></progress>
         </div>
       </footer>
     </main>
+
+    <section id="finish" class="finish" aria-labelledby="finish-title" hidden>
+      <div class="finish-content">
+        <h1 id="finish-title">Finish</h1>
+        <dl class="finish-results">
+          <div><dt>Position</dt><dd><output id="finish-rank">—</output></dd></div>
+          <div><dt>Total time</dt><dd><output id="finish-time">—</output></dd></div>
+          <div><dt>Best lap</dt><dd><output id="finish-best">—</output></dd></div>
+        </dl>
+        <button id="replay" class="replay" type="button" aria-keyshortcuts="R">Play again <kbd>R</kbd></button>
+      </div>
+    </section>
 
     <div id="loading" class="loading" role="status" aria-live="polite">
       <div class="loading-panel">

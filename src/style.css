@@ -38,6 +38,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
   inset: 0;
   opacity: var(--scrape, 0);
   box-shadow: inset 0 0 34px #ff93422b;
+  pointer-events: none;
 }
 
 .hud[data-side="underside"] { --accent: #ff81ad; --accent-glow: #ff478b50; }
@@ -79,7 +80,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
   transform: skewX(-17deg);
 }
 
-.identity-caption, .instrument-label, .lap-instrument label, #drive {
+.instrument-label, .lap-instrument label, .finish-results dt {
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.20em;
@@ -87,9 +88,10 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
   color: var(--muted);
 }
 
-.identity-caption { margin-top: 5px; }
+.position { margin-top: 6px; }
+#rank { color: #edf5ff; margin-inline-start: 5px; font-size: 16px; letter-spacing: 0.035em; }
 .lap-instrument { width: clamp(94px, 21vw, 340px); text-align: center; }
-.lap-instrument label { display: block; margin-bottom: 8px; }
+.lap-instrument > label { display: block; margin-bottom: 8px; }
 #lap { color: #f3fbff; font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 22px; margin-left: 6px; }
 progress {
   display: block;
@@ -104,9 +106,10 @@ progress {
 progress::-webkit-progress-bar { background: #b1c3e735; }
 progress::-webkit-progress-value { background: var(--accent); box-shadow: 0 0 9px var(--accent-glow); }
 progress::-moz-progress-bar { background: var(--accent); }
-.lap-ticks { display: flex; margin-top: 4px; justify-content: space-between; }
-.lap-ticks i { width: 1px; height: 4px; background: var(--hairline); }
-.polarity-instrument { display: grid; gap: 6px; justify-items: end; min-width: 0; }
+.race-times { display: flex; justify-content: space-between; margin-top: 8px; gap: 14px; }
+.race-times > div { display: flex; gap: 5px; align-items: baseline; }
+.race-times output { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 45px; }
+.polarity-instrument { display: grid; gap: 8px; justify-items: end; min-width: 0; }
 .polarity-reading { color: var(--accent); display: flex; align-items: center; gap: 8px; }
 #polarity { font-size: clamp(12px, 1.4vw, 18px); font-weight: 750; letter-spacing: 0.11em; }
 .polarity-icon {
@@ -120,21 +123,41 @@ progress::-moz-progress-bar { background: var(--accent); }
 }
 .hud[data-side="underside"] .polarity-icon { transform: translateY(-3px) rotate(225deg); }
 
-.launch-prompt {
+.sound-toggle {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid #a6bdf15a;
+  background: #09112673;
+  color: #dae4f8;
+  font: 650 10px/1 "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  padding: 7px 9px;
+}
+.sound-toggle:hover { border-color: var(--accent); }
+.sound-toggle[aria-pressed="false"] { color: #a9b3ca; }
+
+.countdown, .race-notice {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
-  bottom: 12%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 12px;
-  border: 1px solid #9cb6dd49;
-  background: #0a1024df;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.countdown {
+  top: 40%;
+  font: italic 800 clamp(75px, 12vw, 160px)/1 "Bahnschrift", "Arial Black", sans-serif;
+  letter-spacing: -0.07em;
+  text-shadow: 0 6px 30px #030713, 0 0 36px #6bd6f675;
+}
+.countdown[data-go="true"] { color: #9bffdc; }
+.race-notice {
+  top: 21%;
+  color: #ebfbff;
+  font-size: clamp(12px, 1.55vw, 19px);
+  font-weight: 750;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+  text-shadow: 0 0 13px var(--accent), 0 2px 5px #040511;
 }
 
 .race-footer { inset-block-end: clamp(17px, 4vh, 37px); align-items: end; }
@@ -156,21 +179,26 @@ progress::-moz-progress-bar { background: var(--accent); }
   letter-spacing: -0.075em;
   text-shadow: 0 0 24px #88bdff36;
 }
-.speed-reading span { font-size: 12px; color: #b1bcda; white-space: nowrap; }
-#drive { color: var(--accent); }
-.hud[data-boost="true"] #drive { color: #fff1b0; text-shadow: 0 0 10px #ffd15e9e; }
-.keyboard-guide { display: flex; justify-content: center; flex-wrap: wrap; row-gap: 7px; }
-.keyboard-guide > div {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 0 10px;
-  color: #c1cae0;
-  font-size: 11px;
-  white-space: nowrap;
+.speed-reading span { font-size: 11px; color: #b1bcda; white-space: nowrap; }
+.boost-instrument {
+  width: clamp(111px, 17vw, 220px);
+  justify-self: end;
+  padding-bottom: 8px;
 }
-.keyboard-guide > div + div { border-left: 1px solid var(--hairline); }
-.keyboard-guide span { margin-left: 3px; }
+.boost-instrument > div { display: flex; justify-content: space-between; gap: 9px; margin-bottom: 9px; align-items: baseline; }
+#boost-value { font-size: 19px; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; }
+#boost-energy { height: 6px; }
+.hud[data-boost="true"] .boost-instrument { --accent: #ffd78b; --accent-glow: #ffd78b80; }
+.controls-hint {
+  color: #c8d3e9;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+  margin: 0;
+  padding: 7px 3px;
+  text-align: center;
+  transition: opacity 0.65s ease;
+}
+.controls-hint.is-hidden { opacity: 0; }
 kbd {
   color: #eef9ff;
   font: 650 10px/1 "Segoe UI", sans-serif;
@@ -182,6 +210,50 @@ kbd {
   border: 1px solid #a8c1ec55;
   padding: 0 4px;
 }
+
+.finish {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 44%, #11182bd6, #060814f2 72%);
+  padding: 18px;
+  text-align: center;
+}
+.finish-content { width: min(560px, 100%); }
+.finish h1 {
+  margin: 0 0 25px;
+  font: italic 800 clamp(69px, 11vw, 142px)/0.92 "Bahnschrift", "Arial Black", sans-serif;
+  letter-spacing: -0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 44px #74dfeb4f;
+}
+.finish-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 25px;
+  padding: 15px 0;
+  border-block: 1px solid #a4bbe350;
+}
+.finish-results > div + div { border-left: 1px solid #a4bbe32b; }
+.finish-results dt { color: #a8badd; }
+.finish-results dd {
+  margin: 5px 0 0;
+  font: 700 clamp(20px, 4vw, 36px)/1.2 "Bahnschrift", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.replay {
+  border: 1px solid #66e7db;
+  background: #153039;
+  color: #eefffc;
+  padding: 10px 18px;
+  font: 700 13px "Segoe UI", sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.replay:hover { background: #24504f; }
+.replay:focus-visible, .sound-toggle:focus-visible { outline: 2px solid #d4fffa; outline-offset: 4px; }
+.replay kbd { margin-left: 7px; }
 
 .loading {
   position: fixed;
@@ -212,14 +284,15 @@ kbd {
 
 @media (max-width: 720px) {
   .race-header { padding-bottom: 11px; }
-  .identity-caption, .instrument-label { font-size: 9px; letter-spacing: 0.10em; }
-  .race-footer { grid-template-columns: 1fr; gap: 17px; }
-  .keyboard-guide { justify-content: start; }
-  .keyboard-guide > div { padding: 0 7px; }
-  .keyboard-guide > div:first-child { padding-left: 0; }
+  .instrument-label, .race-times label { font-size: 9px; letter-spacing: 0.10em; }
+  .race-times { flex-wrap: wrap; gap: 4px; }
+  .race-times output { font-size: 11px; min-width: 31px; }
+  .race-footer { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .controls-hint { grid-column: 1 / -1; grid-row: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .loading-orbit { animation: none; }
   .polarity-icon { transition: none; }
+  .controls-hint { transition: none; }
 }

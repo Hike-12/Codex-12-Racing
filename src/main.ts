@@ -13,16 +13,17 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DracoDecoder } from "@babylonjs/core/Meshes/Compression/dracoDecoder";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
-import { damping, Keyboard, Player } from "./player";
+import { Keyboard, Player } from "./player";
+import { damping } from "./vehicle";
 import { Circuit, trackFrame } from "./track";
 import { addOrbitalSky } from "./sky";
+import { RaceAudio } from "./audio";
+import { Hud, element } from "./hud";
+import { Obstacles } from "./obstacles";
+import { Race } from "./race";
+import { Rivals } from "./rivals";
+import { Sparks } from "./sparks";
 import "./style.css";
-
-function element<T extends HTMLElement>(id: string, type: { new(): T }): T {
-  const target = document.getElementById(id);
-  if (!(target instanceof type)) throw new Error(`The page is missing #${id}.`);
-  return target;
-}
 
 const canvas = element("race", HTMLCanvasElement);
 const loading = element("loading", HTMLDivElement);
@@ -37,10 +38,16 @@ class ChaseCamera {
   private readonly desired = Vector3.Zero();
   private readonly target = Vector3.Zero();
   private flip = 0;
+  private vibration = 0;
 
   constructor(private readonly camera: FreeCamera, private readonly circuit: Circuit) {}
 
   update(player: Player, dt: number, first = false): void {
+    if (first) {
+      this.flip = player.flipPose;
+      this.vibration = 0;
+    }
+    this.vibration += dt;
     this.flip += (player.flipPose - this.flip) * damping(dt, 11);
     const roll = Math.PI * this.flip;
     const cos = Math.cos(roll);
@@ -62,50 +69,13 @@ class ChaseCamera {
     Vector3.LerpToRef(this.camera.position, this.desired, positionWeight, this.camera.position);
     this.target.copyFrom(player.node.position).addInPlace(player.frame.tangent.scale(13.6))
       .addInPlace(this.chaseUp.scale(1.25));
+    if (player.impactFlash > 0.01) {
+      this.target.addInPlace(binormal.scale(Math.sin(this.vibration * 73) * 0.55 * player.impactFlash));
+      this.target.addInPlace(normal.scale(Math.cos(this.vibration * 87) * 0.28 * player.impactFlash));
+    }
     this.camera.setTarget(this.target);
     this.camera.fov = (65 + player.boost * 20) * Math.PI / 180;
   }
-}
-
-function raceHud(circuit: Circuit): (player: Player) => void {
-  const hud = element("hud", HTMLElement);
-  const speed = element("speed", HTMLOutputElement);
-  const lap = element("lap", HTMLOutputElement);
-  const trackPosition = element("track-position", HTMLProgressElement);
-  const polarity = element("polarity", HTMLOutputElement);
-  const drive = element("drive", HTMLOutputElement);
-  const launch = element("launch", HTMLElement);
-  let lastSpeed = 0;
-  let lastLap = 1;
-  let lastSide = 1;
-  let boosted = false;
-  hud.hidden = false;
-  return (player: Player) => {
-    const kmh = Math.round(player.speed * 3.6);
-    if (lastSpeed !== kmh) {
-      speed.value = String(kmh).padStart(3, "0");
-      lastSpeed = kmh;
-    }
-    const lapDistance = Math.max(0, player.distance - circuit.startLine);
-    const completed = Math.floor(lapDistance / circuit.length);
-    if (lastLap !== completed + 1) {
-      lastLap = completed + 1;
-      lap.value = String(lastLap).padStart(2, "0");
-    }
-    trackPosition.value = lapDistance % circuit.length / circuit.length;
-    if (lastSide !== player.polarity) {
-      lastSide = player.polarity;
-      hud.dataset.side = lastSide === 1 ? "top" : "underside";
-      polarity.value = lastSide === 1 ? "TOPSIDE" : "UNDERSIDE";
-    }
-    if (boosted !== (player.boost > 0.30)) {
-      boosted = !boosted;
-      hud.dataset.boost = String(boosted);
-      drive.value = boosted ? "OVERDRIVE" : "CRUISE";
-    }
-    if (!launch.hidden && player.distance > 1) launch.hidden = true;
-    hud.style.setProperty("--scrape", player.scrapeFlash.toFixed(2));
-  };
 }
 
 async function start(): Promise<void> {
@@ -120,11 +90,30 @@ async function start(): Promise<void> {
   resize();
   const lifetime = new AbortController();
   window.addEventListener("resize", resize, { signal: lifetime.signal });
+  const audio = new RaceAudio();
+  let restart = false;
+  let hud: Hud | undefined;
+  const toggleAudio = () => {
+    audio.unlock();
+    audio.toggle();
+    hud?.setSound(audio.enabled);
+  };
+  window.addEventListener("keydown", event => {
+    if (event.repeat) return;
+    if (event.code === "KeyM") toggleAudio();
+    else {
+      audio.unlock();
+      if (event.code === "KeyR") restart = true;
+    }
+  }, { signal: lifetime.signal });
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   scene.clearColor = new Color4(0.017, 0.027, 0.06, 1);
   scene.skipPointerMovePicking = true;
-  scene.onDisposeObservable.addOnce(() => lifetime.abort());
+  scene.onDisposeObservable.addOnce(() => {
+    lifetime.abort();
+    audio.dispose();
+  });
   if (import.meta.hot) import.meta.hot.dispose(() => engine.dispose());
 
   const camera = new FreeCamera("Spline chase camera", Vector3.Zero(), scene);
@@ -167,26 +156,95 @@ async function start(): Promise<void> {
     if (!scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, havok))) {
       throw new Error("Havok could not enable physics for the circuit.");
     }
-    loadDetail.textContent = "Preparing circuit and interceptor";
+    loadDetail.textContent = "Preparing circuit and starting grid";
     const circuit = new Circuit();
+    const obstacles = new Obstacles(circuit);
+    const race = new Race(circuit);
     circuit.buildRibbon(scene, glow);
-    const [player] = await Promise.all([
+    const [player, rivals] = await Promise.all([
       Player.load(circuit, scene, glow, asset("models/player-craft.glb")),
+      Rivals.load(circuit, scene, asset("models/rival-craft.glb")),
       circuit.addCheckpoints(scene, asset("models/track-gate.glb")),
+      obstacles.build(scene, glow, asset("models/track-barrier.glb")),
     ]);
+    const sparks = new Sparks(scene);
     const chase = new ChaseCamera(camera, circuit);
     chase.update(player, 0, true);
     const keys = new Keyboard(lifetime.signal);
     await scene.whenReadyAsync();
 
-    const drawHud = raceHud(circuit);
+    const display = new Hud(() => { restart = true; }, lifetime.signal);
+    hud = display;
+    display.setSound(audio.enabled);
+    display.sound.addEventListener("click", event => {
+      toggleAudio();
+      if (event.detail > 0) display.sound.blur();
+    }, { signal: lifetime.signal });
+    let previousCallout = "";
     engine.runRenderLoop(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-      player.update(dt, keys);
+      if (restart && race.phase.kind === "finished") {
+        race.reset();
+        player.reset(circuit.startLine - 22, 0);
+        rivals.reset();
+        sparks.reset();
+        display.reset();
+        chase.update(player, 0, true);
+      }
+      restart = false;
+      const step = race.startStep(dt);
+      if (step > 0) {
+        const previous = player.distance;
+        const oldLane = player.offset;
+        const { flipped, rail } = player.update(step, keys);
+        if (flipped) audio.flip(player.polarity);
+        const physicalSide = player.flipPose < 0.5 ? 1 : -1;
+        const contact = obstacles.contacts(previous, player.distance, oldLane, player.offset, physicalSide)[0];
+        if (contact?.result === "barrier") {
+          player.hitBarrier(contact.feature.lane);
+          display.announce("BARRIER HIT");
+        } else if (contact) {
+          const filled = contact.result === "pad";
+          player.charge(filled);
+          if (filled) audio.pad();
+          display.announce(filled ? "BOOST REFILLED" : "CLOSE FLIP");
+        }
+        rivals.drive(step, race.elapsed, player.distance, race.finishLine, obstacles);
+        const bump = rivals.bump(player);
+        player.place();
+        if (contact?.result === "barrier" || bump || rail) {
+          const strength = contact?.result === "barrier" ? 1 : bump ? 0.68 : 0.44;
+          const { position, binormal, tangent, normal } = player.frame;
+          const origin = rail && !bump && strength < 0.5
+            ? position.add(binormal.scale(Math.sign(player.offset) * (circuit.halfWidth - 0.13)))
+              .addInPlace(normal.scale(player.polarity * 0.46))
+            : bump && strength < 1 ? Vector3.Lerp(player.node.position, bump.node.position, 0.5)
+              : player.node.position.add(tangent.scale(1.3));
+          const direction = tangent.scale(-0.8).addInPlace(binormal.scale(-Math.sign(player.offset) * 0.35));
+          sparks.burst(origin, direction, Math.round(24 * strength + 10));
+          audio.contact(strength);
+          if (bump && !contact) display.announce("RIVAL CONTACT");
+        }
+        race.advance(step, previous, player.distance, time => rivals.finishingRank(time));
+      } else {
+        keys.takeFlip();
+        if (race.phase.kind === "finished") {
+          player.settle(dt);
+          player.place();
+        }
+      }
+      const callout = race.callout;
+      if (callout !== previousCallout) {
+        audio.countdown(callout);
+        previousCallout = callout;
+      }
+      audio.update(player.speed, player.boost);
       chase.update(player, dt);
-      pipeline.chromaticAberration.aberrationAmount = 0.6 + player.boost * 3.1 + player.flipFlash * 4.1;
+      pipeline.chromaticAberration.aberrationAmount = 0.6 + player.boost * 3.1 + player.flipFlash * 4.1
+        + player.padFlash * 5.3 + player.impactFlash * 2.0;
       pipeline.bloomWeight = 0.25 + 0.22 * player.boost;
-      drawHud(player);
+      const rank = race.phase.kind === "finished" ? race.phase.rank : rivals.rank(player.distance);
+      display.draw(race, player, rank, dt);
       scene.render();
       if (!loading.hidden) loading.hidden = true;
     });
