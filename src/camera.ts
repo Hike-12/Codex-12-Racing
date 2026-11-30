@@ -6,11 +6,11 @@ import type { Circuit } from "./track";
 import { damping } from "./vehicle";
 
 const degrees = Math.PI / 180;
-const sweepSeconds = 1.5;
-const kickSeconds = 0.12;
+const sweepMilliseconds = 1500;
+const kickMilliseconds = 120;
 
 interface GridSweep {
-  time: number;
+  startedAt: number;
   eye: Vector3;
   target: Vector3;
   up: Vector3;
@@ -29,7 +29,7 @@ export class RaceCamera {
   private orbitTime = 0;
   private flip = 0;
   private vibration = 0;
-  private kickTime = 0;
+  private kickEndsAt = 0;
   private kickFov = 0;
   private kickFringe = 0;
 
@@ -52,13 +52,13 @@ export class RaceCamera {
 
   launch(player: Player, replay: boolean): void {
     this.flip = player.flipPose;
-    this.vibration = this.kickTime = 0;
+    this.vibration = this.kickEndsAt = 0;
     if (replay) {
       this.orbitTime = 0;
       this.orbit(player, 0);
     }
     this.sweep = {
-      time: 0,
+      startedAt: performance.now(),
       eye: this.camera.position.clone(),
       target: this.focus.clone(),
       up: this.camera.upVector.clone(),
@@ -67,7 +67,7 @@ export class RaceCamera {
   }
 
   kick(fov: number, fringe: number): void {
-    this.kickTime = kickSeconds;
+    this.kickEndsAt = performance.now() + kickMilliseconds;
     this.kickFov = fov;
     this.kickFringe = fringe;
   }
@@ -89,7 +89,7 @@ export class RaceCamera {
     this.goal.copyFrom(player.node.position).addInPlace(player.frame.tangent.scale(13.6))
       .addInPlace(this.up.scale(1.25));
     if (this.sweep) {
-      this.gridSweep(this.sweep, dt, normal, binormal);
+      this.gridSweep(this.sweep, normal, binormal);
       return;
     }
 
@@ -103,15 +103,13 @@ export class RaceCamera {
       this.focus.addInPlace(normal.scale(Math.cos(this.vibration * 91) * 0.15 * player.impactFlash));
     }
     this.aim();
-    const pulse = (this.kickTime / kickSeconds) ** 2;
+    const pulse = (Math.max(0, this.kickEndsAt - performance.now()) / kickMilliseconds) ** 2;
     this.fringe = this.kickFringe * pulse;
     this.camera.fov = Math.min(85, 65 + player.boost * 20 + this.kickFov * pulse) * degrees;
-    this.kickTime = Math.max(0, this.kickTime - dt);
   }
 
-  private gridSweep(shot: GridSweep, dt: number, normal: Vector3, binormal: Vector3): void {
-    shot.time += dt;
-    const t = Math.min(1, shot.time / sweepSeconds);
+  private gridSweep(shot: GridSweep, normal: Vector3, binormal: Vector3): void {
+    const t = Math.min(1, (performance.now() - shot.startedAt) / sweepMilliseconds);
     const ease = t * t * (3 - 2 * t);
     const arc = Math.sin(Math.PI * t);
     const side = Math.sign(Vector3.Dot(shot.eye.subtract(this.eye), binormal));
