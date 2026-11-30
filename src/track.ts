@@ -95,19 +95,18 @@ export class Circuit {
     const width = this.halfWidth;
     for (const side of [1, -1] as const) {
       const road = new StandardMaterial(side === 1 ? "Cyan carbon surface" : "Amber carbon surface", scene);
-      road.diffuseTexture = roadTexture(scene, side, false);
-      road.emissiveTexture = roadTexture(scene, side, true);
-      road.useEmissiveAsIllumination = true;
-      road.specularColor = new Color3(0.24, 0.25, 0.31);
-      road.specularPower = 32;
+      road.diffuseTexture = roadTexture(scene, side);
+      road.specularColor = new Color3(0.12, 0.14, 0.16);
+      road.specularPower = 47;
       road.backFaceCulling = false;
       road.twoSidedLighting = true;
       this.band(scene, "Ribbon deck", [-width + 0.32, side * thickness], [width - 0.32, side * thickness], road, side);
     }
 
     const edge = new StandardMaterial("Beveled titanium ribbon edge", scene);
-    edge.diffuseColor = new Color3(0.14, 0.19, 0.26);
-    edge.specularColor = new Color3(0.43, 0.56, 0.71);
+    edge.diffuseColor = new Color3(0.09, 0.13, 0.17);
+    edge.specularColor = new Color3(0.24, 0.33, 0.43);
+    edge.specularPower = 69;
     for (const railSide of [1, -1] as const) {
       const corners: [number, number][] = [
         [railSide * (width - 0.32), thickness], [railSide * width, 0.045],
@@ -118,18 +117,24 @@ export class Circuit {
       }
     }
 
+    const lightStrip = (name: string, color: string) => {
+      const material = new StandardMaterial(name, scene);
+      material.disableLighting = true;
+      material.emissiveColor = Color3.FromHexString(color);
+      material.backFaceCulling = false;
+      return material;
+    };
+    const ice = lightStrip("Ice-cyan edge lighting", "#82CDDA");
+    const rose = lightStrip("Rose edge lighting", "#DB658F");
+    const amber = lightStrip("Amber edge lighting", "#D79962");
     for (const side of [1, -1] as const) {
-      const rail = new StandardMaterial(side === 1 ? "Cyan energy rail" : "Rose energy rail", scene);
-      rail.disableLighting = true;
-      rail.emissiveColor = Color3.FromHexString(side === 1 ? "#19EBD4" : "#FF448B");
-      rail.backFaceCulling = false;
       for (const railSide of [1, -1] as const) {
         const x = width * railSide;
         const tip: [number, number] = [x - 0.11 * railSide, side * 0.28];
         glow.addIncludedOnlyMesh(this.band(scene, "Inner energy rail",
-          [x - 0.26 * railSide, side * 0.10], tip, rail, side * railSide));
+          [x - 0.24 * railSide, side * 0.10], tip, side === 1 ? ice : amber, side * railSide));
         glow.addIncludedOnlyMesh(this.band(scene, "Outer energy rail",
-          tip, [x, side * 0.035], rail, side * railSide));
+          tip, [x, side * 0.035], side === 1 ? ice : rose, side * railSide));
       }
     }
   }
@@ -193,40 +198,38 @@ function perpendicular(vector: Vector3, tangent: Vector3): Vector3 {
   return vector.subtract(tangent.scale(Vector3.Dot(vector, tangent))).normalize();
 }
 
-function roadTexture(scene: Scene, side: Polarity, emissive: boolean): DynamicTexture {
-  const width = 512;
+function roadTexture(scene: Scene, side: Polarity): DynamicTexture {
+  const width = 1024;
   const height = 256;
   const texture = new DynamicTexture("Tiled carbon and lane markings", { width, height }, scene, true);
   texture.wrapV = Texture.WRAP_ADDRESSMODE;
   const ctx = texture.getContext();
   const cool = side === 1;
-  const accent = cool ? "#2cddde" : "#ed5899";
-  const lane = cool ? "#60d8d5" : "#ef9b51";
-  ctx.fillStyle = emissive ? "#000000" : cool ? "#1d2936" : "#322333";
+  const accent = cool ? "#80a2af" : "#a27787";
+  const lane = cool ? "#aad3dc" : "#d6a77c";
+  ctx.fillStyle = cool ? "#2a333d" : "#1c1e24";
   ctx.fillRect(0, 0, width, height);
-  if (!emissive) {
-    for (let y = 0; y < height; y += 4) {
-      for (let x = 0; x < width; x += 4) {
-        ctx.fillStyle = ((x + y * 2) % 16 < 8) ? "#ffffff09" : "#00000016";
-        ctx.fillRect(x, y, 4, 3);
-      }
+  for (let y = 0; y < height; y += 4) {
+    for (let x = 0; x < width; x += 4) {
+      ctx.fillStyle = ((x + y * 2) % 16 < 8) ? "#ffffff0b" : "#00000015";
+      ctx.fillRect(x, y, 4, 3);
     }
   }
   ctx.fillStyle = accent;
-  ctx.globalAlpha = emissive ? 0.10 : 0.23;
-  for (let x = 32; x < width; x += 32) ctx.fillRect(x, 0, 1, height);
+  ctx.globalAlpha = 0.36;
+  for (let x = 64; x < width; x += 64) ctx.fillRect(x, 0, 2, height);
   for (let y = 0; y < height; y += 32) ctx.fillRect(0, y, width, 1);
-  ctx.globalAlpha = emissive ? 0.72 : 0.87;
-  for (const x of [13, width - 16]) ctx.fillRect(x, 0, 3, height);
-  ctx.globalAlpha = emissive ? 0.39 : 0.67;
+  ctx.globalAlpha = 0.59;
+  for (const x of [26, width - 29]) ctx.fillRect(x, 0, 3, height);
+  ctx.globalAlpha = 0.76;
   ctx.fillStyle = lane;
   for (const x of [width * 0.25, width * 0.75]) {
-    ctx.fillRect(x - 1, 16, 2, 37);
-    ctx.fillRect(x - 1, 144, 2, 37);
+    ctx.fillRect(x - 1, 16, 3, 35);
+    ctx.fillRect(x - 1, 144, 3, 35);
   }
-  ctx.globalAlpha = emissive ? 0.42 : 0.70;
-  for (const x of [29, width - 39]) ctx.fillRect(x, 121, 10, 14);
-  ctx.fillRect(width * 0.5 - 1, 109, 2, 38);
+  ctx.globalAlpha = 0.66;
+  for (const x of [56, width - 70]) ctx.fillRect(x, 121, 14, 12);
+  ctx.fillRect(width * 0.5 - 1, 109, 3, 38);
   ctx.globalAlpha = 1;
   texture.update();
   texture.anisotropicFilteringLevel = 4;

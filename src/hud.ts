@@ -22,6 +22,8 @@ function time(seconds: number | null): string {
 
 export class Hud {
   private readonly hud = element("hud", HTMLElement);
+  private readonly title = element("title", HTMLElement);
+  private readonly launch = element("launch", HTMLButtonElement);
   private readonly speed = element("speed", HTMLOutputElement);
   private readonly rank = element("rank", HTMLOutputElement);
   private readonly lap = element("lap", HTMLOutputElement);
@@ -42,9 +44,12 @@ export class Hud {
   private noticeTime = 0;
   readonly sound = element("sound", HTMLButtonElement);
 
-  constructor(onReplay: () => void, signal: AbortSignal) {
+  constructor(onLaunch: () => void, onReplay: () => void, signal: AbortSignal) {
+    this.launch.addEventListener("click", () => {
+      this.launch.blur();
+      onLaunch();
+    }, { signal });
     this.replay.addEventListener("click", onReplay, { signal });
-    this.hud.hidden = false;
   }
 
   announce(message: string): void {
@@ -63,6 +68,20 @@ export class Hud {
   }
 
   draw(race: Race, player: Player, rank: number, dt: number): void {
+    this.title.hidden = race.phase.kind !== "title";
+    this.hud.hidden = race.phase.kind === "title" || race.phase.kind === "finished";
+    if (race.phase.kind === "title") return;
+    if (race.phase.kind === "finished") {
+      if (this.finish.hidden) {
+        put(this.resultRank, `${race.phase.rank} / 6`);
+        put(this.resultTime, time(race.elapsed));
+        put(this.resultBest, time(race.best));
+        this.finish.hidden = false;
+        this.replay.focus({ preventScroll: true });
+      }
+      return;
+    }
+    this.finish.hidden = true;
     const side = player.polarity === 1 ? "top" : "underside";
     if (this.hud.dataset.side !== side) this.hud.dataset.side = side;
     const driving = player.boost > 0.30;
@@ -81,19 +100,8 @@ export class Hud {
     put(this.callout, race.callout);
     this.callout.hidden = race.callout === "";
     this.callout.dataset.go = String(race.callout === "GO!");
-    this.hint.classList.toggle("is-hidden", race.elapsed >= 5 || race.phase.kind === "finished");
+    this.hint.classList.toggle("is-hidden", race.elapsed >= 5);
     this.noticeTime = Math.max(0, this.noticeTime - dt);
     this.notice.hidden = this.noticeTime === 0 || race.phase.kind !== "running";
-    this.hud.style.setProperty("--scrape", player.impactFlash.toFixed(2));
-
-    if (race.phase.kind === "finished") {
-      if (this.finish.hidden) {
-        put(this.resultRank, `${race.phase.rank} / 6`);
-        put(this.resultTime, time(race.elapsed));
-        put(this.resultBest, time(race.best));
-        this.finish.hidden = false;
-        this.replay.focus({ preventScroll: true });
-      }
-    } else this.finish.hidden = true;
   }
 }

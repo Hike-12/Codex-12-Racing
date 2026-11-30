@@ -14,8 +14,8 @@ import { DracoDecoder } from "@babylonjs/core/Meshes/Compression/dracoDecoder";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
 import { Keyboard, Player } from "./player";
-import { damping } from "./vehicle";
-import { Circuit, trackFrame } from "./track";
+import { Circuit } from "./track";
+import { RaceCamera } from "./camera";
 import { addOrbitalSky } from "./sky";
 import { RaceAudio } from "./audio";
 import { Hud, element } from "./hud";
@@ -32,52 +32,6 @@ const loadDetail = element("load-detail", HTMLParagraphElement);
 
 const asset = (path: string) => new URL(import.meta.env.BASE_URL + path, document.baseURI).href;
 
-class ChaseCamera {
-  private readonly behind = trackFrame();
-  private readonly chaseUp = Vector3.Up();
-  private readonly desired = Vector3.Zero();
-  private readonly target = Vector3.Zero();
-  private flip = 0;
-  private vibration = 0;
-
-  constructor(private readonly camera: FreeCamera, private readonly circuit: Circuit) {}
-
-  update(player: Player, dt: number, first = false): void {
-    if (first) {
-      this.flip = player.flipPose;
-      this.vibration = 0;
-    }
-    this.vibration += dt;
-    this.flip += (player.flipPose - this.flip) * damping(dt, 11);
-    const roll = Math.PI * this.flip;
-    const cos = Math.cos(roll);
-    const sin = -Math.sin(roll);
-    const positionWeight = first ? 1 : damping(dt, 16 + 7 * Math.abs(sin));
-    const distanceBack = 10.6 + player.boost * 2.0;
-    this.circuit.frameAt(player.distance - distanceBack, this.behind);
-    const { normal, binormal, position } = this.behind;
-    this.chaseUp.set(normal.x * cos + binormal.x * sin,
-      normal.y * cos + binormal.y * sin, normal.z * cos + binormal.z * sin);
-    Vector3.LerpToRef(this.camera.upVector, this.chaseUp, first ? 1 : damping(dt, 16), this.camera.upVector);
-    this.camera.upVector.normalize();
-
-    // The wider middle of the orbit takes the camera around the rail during a flip.
-    const radius = 4.9 + 5.9 * sin * sin;
-    const lane = player.offset * 0.61 * Math.abs(cos);
-    this.desired.copyFrom(position).addInPlace(this.chaseUp.scale(radius)).addInPlace(binormal.scale(lane));
-    this.camera.position.addInPlace(player.frame.tangent.scale(player.speed * dt));
-    Vector3.LerpToRef(this.camera.position, this.desired, positionWeight, this.camera.position);
-    this.target.copyFrom(player.node.position).addInPlace(player.frame.tangent.scale(13.6))
-      .addInPlace(this.chaseUp.scale(1.25));
-    if (player.impactFlash > 0.01) {
-      this.target.addInPlace(binormal.scale(Math.sin(this.vibration * 73) * 0.55 * player.impactFlash));
-      this.target.addInPlace(normal.scale(Math.cos(this.vibration * 87) * 0.28 * player.impactFlash));
-    }
-    this.camera.setTarget(this.target);
-    this.camera.fov = (65 + player.boost * 20) * Math.PI / 180;
-  }
-}
-
 async function start(): Promise<void> {
   const gl = canvas.getContext("webgl2", { alpha: false, stencil: true, antialias: false,
     powerPreference: "high-performance" });
@@ -91,6 +45,7 @@ async function start(): Promise<void> {
   const lifetime = new AbortController();
   window.addEventListener("resize", resize, { signal: lifetime.signal });
   const audio = new RaceAudio();
+  let launch = false;
   let restart = false;
   let hud: Hud | undefined;
   const toggleAudio = () => {
@@ -121,26 +76,29 @@ async function start(): Promise<void> {
   camera.maxZ = 1900;
   scene.activeCamera = camera;
   const hemi = new HemisphericLight("Orbital ambient", new Vector3(0.2, 1, 0.35), scene);
-  hemi.intensity = 1.14;
-  hemi.diffuse = new Color3(0.72, 0.83, 1);
-  hemi.groundColor = new Color3(0.43, 0.40, 0.69);
-  const sun = new DirectionalLight("Rim light", new Vector3(-0.48, -0.52, 0.64), scene);
-  sun.diffuse = new Color3(0.87, 0.92, 1);
-  sun.intensity = 1.6;
-  addOrbitalSky(scene);
-  const glow = new GlowLayer("Energy glow", scene, { mainTextureRatio: 0.30, blurKernelSize: 24 });
-  glow.intensity = 0.65;
+  hemi.intensity = 0.92;
+  hemi.diffuse = new Color3(0.79, 0.86, 0.97);
+  hemi.groundColor = new Color3(0.49, 0.50, 0.59);
+  const sun = new DirectionalLight("Raking key light", new Vector3(-0.56, -0.42, 0.68), scene);
+  sun.diffuse = new Color3(0.94, 0.96, 1);
+  sun.intensity = 1.78;
+  const rim = new DirectionalLight("Aft rim light", new Vector3(0.70, -0.24, -0.67), scene);
+  rim.diffuse = new Color3(0.80, 0.88, 1);
+  rim.intensity = 0.98;
+  const updateSky = addOrbitalSky(scene);
+  const glow = new GlowLayer("Localized emitter glow", scene, { mainTextureRatio: 0.30, blurKernelSize: 18 });
+  glow.intensity = 0.28;
   const pipeline = new DefaultRenderingPipeline("Race post-processing", false, scene, [camera], false);
   pipeline.samples = 1;
   pipeline.imageProcessingEnabled = false;
   pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.79;
+  pipeline.bloomThreshold = 0.93;
   pipeline.bloomScale = 0.29;
-  pipeline.bloomWeight = 0.25;
-  pipeline.bloomKernel = 32;
+  pipeline.bloomWeight = 0.10;
+  pipeline.bloomKernel = 24;
   pipeline.fxaaEnabled = true;
   pipeline.chromaticAberrationEnabled = true;
-  pipeline.chromaticAberration.aberrationAmount = 0.6;
+  pipeline.chromaticAberration.aberrationAmount = 0;
   pipeline.chromaticAberration.radialIntensity = 0.43;
   pipeline.prepare();
 
@@ -168,12 +126,15 @@ async function start(): Promise<void> {
       obstacles.build(scene, glow, asset("models/track-barrier.glb")),
     ]);
     const sparks = new Sparks(scene);
-    const chase = new ChaseCamera(camera, circuit);
-    chase.update(player, 0, true);
+    const director = new RaceCamera(camera, circuit);
+    director.orbit(player, 0);
     const keys = new Keyboard(lifetime.signal);
     await scene.whenReadyAsync();
 
-    const display = new Hud(() => { restart = true; }, lifetime.signal);
+    const display = new Hud(() => {
+      audio.unlock();
+      launch = true;
+    }, () => { restart = true; }, lifetime.signal);
     hud = display;
     display.setSound(audio.enabled);
     display.sound.addEventListener("click", event => {
@@ -181,23 +142,37 @@ async function start(): Promise<void> {
       if (event.detail > 0) display.sound.blur();
     }, { signal: lifetime.signal });
     let previousCallout = "";
+    let victoryTime = 0;
     engine.runRenderLoop(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+      if (race.phase.kind === "title") {
+        const space = keys.takeFlip();
+        if (launch || space) {
+          race.launch();
+          director.launch(player, false);
+        }
+      }
+      launch = false;
       if (restart && race.phase.kind === "finished") {
         race.reset();
         player.reset(circuit.startLine - 22, 0);
         rivals.reset();
         sparks.reset();
         display.reset();
-        chase.update(player, 0, true);
+        victoryTime = 0;
+        director.launch(player, true);
       }
       restart = false;
       const step = race.startStep(dt);
       if (step > 0) {
         const previous = player.distance;
         const oldLane = player.offset;
-        const { flipped, rail } = player.update(step, keys);
-        if (flipped) audio.flip(player.polarity);
+        const { flipped, rail, boostStarted } = player.update(step, keys);
+        if (boostStarted) director.kick(7, 5.5);
+        if (flipped) {
+          audio.flip(player.polarity);
+          director.kick(4.7, 7.5);
+        }
         const physicalSide = player.flipPose < 0.5 ? 1 : -1;
         const contact = obstacles.contacts(previous, player.distance, oldLane, player.offset, physicalSide)[0];
         if (contact?.result === "barrier") {
@@ -207,6 +182,7 @@ async function start(): Promise<void> {
           const filled = contact.result === "pad";
           player.charge(filled);
           if (filled) audio.pad();
+          director.kick(filled ? 6.4 : 1.3, filled ? 6.3 : 2.5);
           display.announce(filled ? "BOOST REFILLED" : "CLOSE FLIP");
         }
         rivals.drive(step, race.elapsed, player.distance, race.finishLine, obstacles);
@@ -229,8 +205,10 @@ async function start(): Promise<void> {
       } else {
         keys.takeFlip();
         if (race.phase.kind === "finished") {
-          player.settle(dt);
+          player.victory(dt, obstacles);
           player.place();
+          rivals.drive(dt, race.elapsed + victoryTime, player.distance, race.finishLine, obstacles);
+          victoryTime += dt;
         }
       }
       const callout = race.callout;
@@ -239,10 +217,10 @@ async function start(): Promise<void> {
         previousCallout = callout;
       }
       audio.update(player.speed, player.boost);
-      chase.update(player, dt);
-      pipeline.chromaticAberration.aberrationAmount = 0.6 + player.boost * 3.1 + player.flipFlash * 4.1
-        + player.padFlash * 5.3 + player.impactFlash * 2.0;
-      pipeline.bloomWeight = 0.25 + 0.22 * player.boost;
+      if (race.phase.kind === "title") director.orbit(player, dt);
+      else director.chase(player, dt);
+      pipeline.chromaticAberration.aberrationAmount = director.fringe;
+      updateSky(player.speed, director.heading);
       const rank = race.phase.kind === "finished" ? race.phase.rank : rivals.rank(player.distance);
       display.draw(race, player, rank, dt);
       scene.render();

@@ -1,14 +1,19 @@
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 
-export function addOrbitalSky(scene: Scene): void {
+export function addOrbitalSky(scene: Scene): (speed: number, heading: Vector3) => void {
   const width = 3072;
   const height = 1536;
-  const texture = new DynamicTexture("Orbital star atlas", { width, height }, scene, false);
+  const texture = new DynamicTexture("Orbital environment atlas", { width, height }, scene, false);
   const ctx = texture.getContext();
+  const stars = new DynamicTexture("Orbital stars", { width, height }, scene, false);
+  stars.wrapU = Texture.WRAP_ADDRESSMODE;
+  const specks = stars.getContext();
   let seed = 84231;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -28,8 +33,8 @@ export function addOrbitalSky(scene: Scene): void {
     ctx.translate(x * width, y * height);
     ctx.scale(rx * width, ry * height);
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    glow.addColorStop(0, `rgba(${tint}, .48)`);
-    glow.addColorStop(0.44, `rgba(${tint}, .23)`);
+    glow.addColorStop(0, `rgba(${tint}, .41)`);
+    glow.addColorStop(0.44, `rgba(${tint}, .19)`);
     glow.addColorStop(1, `rgba(${tint}, 0)`);
     ctx.fillStyle = glow;
     ctx.fillRect(-1, -1, 2, 2);
@@ -46,27 +51,25 @@ export function addOrbitalSky(scene: Scene): void {
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  for (let i = 0; i < 4500; i++) {
-    const x = random() * width;
-    const y = random() * height;
-    const intensity = random();
-    const size = 0.33 + intensity ** 7 * 1.65;
-    ctx.globalAlpha = 0.22 + intensity ** 4 * 0.72;
-    ctx.fillStyle = i % 8 === 0 ? "#f5cbd3" : i % 3 === 0 ? "#9eb2ff" : "#e2eeff";
-    ctx.beginPath();
-    ctx.arc(x, y, size, 0, Math.PI * 2);
-    ctx.fill();
-    if (i % 73 === 0) {
-      ctx.globalAlpha = 0.18;
-      ctx.fillRect(x - 4, y - 0.45, 8, 0.9);
-      ctx.fillRect(x - 0.45, y - 4, 0.9, 8);
-    }
-  }
-  ctx.globalAlpha = 1;
-
   const px = width * 0.572;
   const py = height * 0.432;
   const radius = 72;
+  specks.fillStyle = "#000000";
+  specks.fillRect(0, 0, width, height);
+  for (let i = 0; i < 4200; i++) {
+    const x = random() * width;
+    const y = random() * height;
+    const intensity = random();
+    if ((x - px) ** 2 + (y - py) ** 2 <= radius ** 2) continue;
+    const size = 0.34 + intensity ** 7 * 1.54;
+    specks.globalAlpha = 0.19 + intensity ** 4 * 0.66;
+    specks.fillStyle = i % 8 === 0 ? "#f5cbd3" : i % 3 === 0 ? "#a9bafa" : "#e5eefd";
+    specks.beginPath();
+    specks.arc(x, y, size, 0, Math.PI * 2);
+    specks.fill();
+  }
+  stars.update(false);
+
   const atmosphere = ctx.createRadialGradient(px, py, radius * 0.88, px, py, radius * 1.48);
   atmosphere.addColorStop(0, "#7164b860");
   atmosphere.addColorStop(0.4, "#626cc327");
@@ -119,15 +122,34 @@ export function addOrbitalSky(scene: Scene): void {
       precision highp float;
       varying vec3 skyDirection;
       uniform sampler2D atlas;
+      uniform sampler2D starfield;
+      uniform vec3 heading;
+      uniform float streak;
+      vec2 skyUV(vec3 direction) {
+        return vec2(0.5 + atan(direction.x, direction.z) * 0.15915494,
+                    0.5 - asin(clamp(direction.y, -1.0, 1.0)) * 0.31830989);
+      }
       void main() {
-        vec3 d = normalize(skyDirection);
-        vec2 uv = vec2(0.5 + atan(d.x, d.z) * 0.15915494,
-                       0.5 - asin(clamp(d.y, -1.0, 1.0)) * 0.31830989);
-        gl_FragColor = texture2D(atlas, uv);
+        vec2 uv = skyUV(normalize(skyDirection));
+        vec3 points = texture2D(starfield, uv).rgb;
+        if (streak > 0.01) {
+          vec2 radial = uv - skyUV(heading);
+          radial.x = fract(radial.x + 0.5) - 0.5;
+          vec2 trail = radial * streak * 0.047;
+          points += streak * (texture2D(starfield, uv - trail * 0.30).rgb * 0.34
+                             + texture2D(starfield, uv - trail * 0.62).rgb * 0.23
+                             + texture2D(starfield, uv - trail).rgb * 0.13);
+        }
+        gl_FragColor = vec4(texture2D(atlas, uv).rgb + points, 1.0);
       }
     `,
-  }, { attributes: ["position"], uniforms: ["worldViewProjection"], samplers: ["atlas"] });
+  }, { attributes: ["position"], uniforms: ["worldViewProjection", "heading", "streak"], samplers: ["atlas", "starfield"] });
   material.disableDepthWrite = true;
   material.setTexture("atlas", texture);
+  material.setTexture("starfield", stars);
   sky.material = material;
+  return (speed, heading) => {
+    material.setFloat("streak", Math.max(0, Math.min(1, (speed - 104) / 42)));
+    material.setVector3("heading", heading);
+  };
 }

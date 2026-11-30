@@ -4,12 +4,13 @@ export const laps = 3;
 const countdownDuration = 2.25;
 const countdownBeat = countdownDuration / 3;
 
-type RacePhase = { kind: "grid"; remaining: number }
+type RacePhase = { kind: "title" }
+  | { kind: "grid"; remaining: number }
   | { kind: "running" }
   | { kind: "finished"; rank: number };
 
 export class Race {
-  phase: RacePhase = { kind: "grid", remaining: countdownDuration };
+  phase: RacePhase = { kind: "title" };
   elapsed = 0;
   lap = 1;
   best: number | null = null;
@@ -27,6 +28,10 @@ export class Race {
 
   get lapTime(): number { return this.elapsed - this.lapStarted; }
 
+  launch(): void {
+    if (this.phase.kind === "title") this.reset();
+  }
+
   reset(): void {
     this.phase = { kind: "grid", remaining: countdownDuration };
     this.elapsed = this.lapStarted = 0;
@@ -36,7 +41,7 @@ export class Race {
 
   startStep(dt: number): number {
     if (this.phase.kind === "running") return dt;
-    if (this.phase.kind === "finished") return 0;
+    if (this.phase.kind !== "grid") return 0;
     const remaining = this.phase.remaining - dt;
     if (remaining > 0) {
       this.phase.remaining = remaining;

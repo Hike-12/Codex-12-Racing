@@ -29,7 +29,7 @@ export class Rival extends TrackCraft {
     magenta: StandardMaterial, amber: StandardMaterial) {
     super(circuit, `Rival ${index + 1}`, scene);
     this.targetLane = row.lane;
-    this.trails = exhaust(this.node, scene, this.node.name, index % 2 === 0 ? magenta : amber, 1.08, 23, 0.095);
+    this.trails = exhaust(this.node, scene, this.node.name, index % 2 === 0 ? magenta : amber, 1.08, 22, 0.068);
     this.lineUp();
   }
 
@@ -101,11 +101,11 @@ export class Rivals {
       material.disableLighting = true;
       material.backFaceCulling = false;
       material.emissiveColor = Color3.FromHexString(color);
-      material.alpha = 0.72;
+      material.alpha = 0.66;
       return material;
     };
-    const magenta = trail("Rival magenta ion trail", "#FF2681");
-    const amber = trail("Rival amber ion trail", "#FFBC36");
+    const magenta = trail("Rival magenta ion trail", "#E9548F");
+    const amber = trail("Rival amber ion trail", "#E8A653");
     const rivals = grid.map((row, index) => {
       const car = new Rival(circuit, scene, row, index, magenta, amber);
       const instance = container.instantiateModelsToScene(name => `${car.node.name} / ${name}`, false,

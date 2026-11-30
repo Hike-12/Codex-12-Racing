@@ -9,23 +9,30 @@
   </head>
   <body>
     <canvas id="race" aria-label="INVERT orbital race"></canvas>
+    <section id="title" class="title-screen" aria-labelledby="title-name" hidden>
+      <h1 id="title-name">INVERT</h1>
+      <button id="launch" class="text-action" type="button" aria-keyshortcuts="Space">Press Space to launch</button>
+    </section>
+
     <main id="hud" class="hud" data-side="top" data-boost="false" hidden>
       <header class="race-header">
-        <div class="identity">
-          <span class="wordmark">INVERT<span></span></span>
-          <label class="instrument-label position" for="rank">Position <output id="rank" aria-live="off">4 / 6</output></label>
-        </div>
-        <div class="lap-instrument">
-          <label for="lap">Lap <output id="lap" aria-live="off">1 / 3</output></label>
-          <progress id="track-position" max="1" value="0" aria-label="Lap progress"></progress>
-          <div class="race-times">
-            <div><label for="lap-time">Time</label><output id="lap-time" aria-live="off">0:00.00</output></div>
-            <div><label for="best-time">Best</label><output id="best-time" aria-live="off">—</output></div>
+        <div class="race-readings">
+          <div class="rank-instrument">
+            <label for="rank">Position</label>
+            <output id="rank" aria-live="off">4 / 6</output>
+          </div>
+          <div class="lap-instrument">
+            <div class="lap-reading"><label for="lap">Lap</label><output id="lap" aria-live="off">1 / 3</output></div>
+            <progress id="track-position" max="1" value="0" aria-label="Lap progress"></progress>
+            <div class="race-times">
+              <div><label for="lap-time">Time</label><output id="lap-time" aria-live="off">0:00.00</output></div>
+              <div><label for="best-time">Best</label><output id="best-time" aria-live="off">—</output></div>
+            </div>
           </div>
         </div>
         <div class="polarity-instrument">
-          <button id="sound" class="sound-toggle" type="button" aria-pressed="true" aria-keyshortcuts="M">Sound on</button>
-          <div class="polarity-reading"><span class="polarity-icon" aria-hidden="true"></span><output id="polarity">SURFACE</output></div>
+          <output id="polarity">SURFACE</output>
+          <button id="sound" class="text-action sound-toggle" type="button" aria-pressed="true" aria-keyshortcuts="M">Sound on</button>
         </div>
       </header>
 
@@ -38,7 +45,7 @@
         </div>
         <p id="controls-hint" class="controls-hint">WASD / ARROWS · SPACE FLIP · SHIFT BOOST</p>
         <div class="boost-instrument">
-          <div><label class="instrument-label" for="boost-energy">Boost</label><output id="boost-value" aria-live="off">100%</output></div>
+          <div><label for="boost-energy">Boost</label><output id="boost-value" aria-live="off">100%</output></div>
           <progress id="boost-energy" max="100" value="100"></progress>
         </div>
       </footer>
@@ -52,7 +59,7 @@
           <div><dt>Total time</dt><dd><output id="finish-time">—</output></dd></div>
           <div><dt>Best lap</dt><dd><output id="finish-best">—</output></dd></div>
         </dl>
-        <button id="replay" class="replay" type="button" aria-keyshortcuts="R">Play again <kbd>R</kbd></button>
+        <button id="replay" class="text-action" type="button" aria-keyshortcuts="R">Press R to race again</button>
       </div>
     </section>
 

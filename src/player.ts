@@ -10,6 +10,7 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import type { Scene } from "@babylonjs/core/scene";
+import type { Obstacles } from "./obstacles";
 import type { Circuit } from "./track";
 import { TrackCraft, craftScale, damping, exhaust, resetExhaust } from "./vehicle";
 import type { ExhaustTrail } from "./vehicle";
@@ -59,17 +60,16 @@ export class Player extends TrackCraft {
   readonly body: PhysicsBody;
   boost = 0;
   energy = 1;
-  flipFlash = 0;
-  padFlash = 0;
   impactFlash = 0;
   private surgeTime = 0;
   private boostDepleted = false;
+  private manualBoost = false;
   private scrapeCooldown = 0;
   private readonly trails: ExhaustTrail[];
   private readonly trailMaterial: StandardMaterial;
   private readonly colliderShape: PhysicsShapeBox;
 
-  private constructor(circuit: Circuit, scene: Scene, glow: GlowLayer,
+  private constructor(circuit: Circuit, scene: Scene,
     root: TransformNode, private readonly emitters: PBRMaterial[]) {
     super(circuit, "Player spline pose", scene);
     root.parent = this.node;
@@ -89,8 +89,7 @@ export class Player extends TrackCraft {
     this.trailMaterial.emissiveColor = new Color3(0.04, 0.72, 0.66);
     this.trailMaterial.disableLighting = true;
     this.trailMaterial.backFaceCulling = false;
-    this.trails = exhaust(this.node, scene, "Player", this.trailMaterial, 1.04, 29, 0.11);
-    for (const { mesh } of this.trails) glow.addIncludedOnlyMesh(mesh);
+    this.trails = exhaust(this.node, scene, "Player", this.trailMaterial, 1.04, 27, 0.08);
     this.reset(circuit.startLine - 22, 0);
   }
 
@@ -107,30 +106,29 @@ export class Player extends TrackCraft {
         emitters.push(mesh.material);
       }
     }
-    return new Player(circuit, scene, glow, root, emitters);
+    return new Player(circuit, scene, root, emitters);
   }
 
   override reset(distance: number, offset: number): void {
     super.reset(distance, offset);
-    this.boost = this.flipFlash = this.padFlash = this.impactFlash = this.surgeTime = this.scrapeCooldown = 0;
+    this.boost = this.impactFlash = this.surgeTime = this.scrapeCooldown = 0;
     this.energy = 1;
-    this.boostDepleted = false;
+    this.boostDepleted = this.manualBoost = false;
     this.updateExhaust();
     resetExhaust(this.trails);
   }
 
-  update(dt: number, keys: Keyboard): { flipped: boolean; rail: boolean } {
+  update(dt: number, keys: Keyboard): { flipped: boolean; rail: boolean; boostStarted: boolean } {
     const flipped = keys.takeFlip() && this.flip();
-    if (flipped) this.flipFlash = 1;
     this.stepFlip(dt);
-    this.flipFlash *= Math.exp(-dt * 5.5);
-    this.padFlash *= Math.exp(-dt * 4.3);
-    this.impactFlash *= Math.exp(-dt * 9);
+    this.impactFlash *= Math.exp(-dt * 22);
     this.scrapeCooldown = Math.max(0, this.scrapeCooldown - dt);
     this.surgeTime = Math.max(0, this.surgeTime - dt);
 
     if (!keys.boost) this.boostDepleted = false;
     const usingEnergy = keys.boost && !keys.brake && !this.boostDepleted && this.energy > 0;
+    const boostStarted = usingEnergy && !this.manualBoost;
+    this.manualBoost = usingEnergy;
     this.energy = Math.max(0, Math.min(1, this.energy + (usingEnergy ? -0.255 : 0.045) * dt));
     if (this.energy === 0) this.boostDepleted = true;
     const surging = this.surgeTime > 0 && !keys.brake;
@@ -164,7 +162,7 @@ export class Player extends TrackCraft {
       }
     }
     this.updateExhaust();
-    return { flipped, rail };
+    return { flipped, rail, boostStarted };
   }
 
   hitBarrier(lane: number): void {
@@ -181,21 +179,20 @@ export class Player extends TrackCraft {
       this.speed = Math.min(overdrive, Math.max(122, this.speed + 26));
       this.surgeTime = 1.12;
       this.boost = Math.max(this.boost, 0.42);
-      this.padFlash = 1;
     } else {
       this.energy = Math.min(1, this.energy + 0.10);
       this.speed = Math.min(overdrive, this.speed + 8);
-      this.padFlash = Math.max(this.padFlash, 0.34);
     }
   }
 
-  settle(dt: number): void {
+  victory(dt: number, obstacles: Obstacles): void {
+    if (obstacles.threat(this.distance, this.offset, this.polarity, 50)) this.flip();
+    this.speed += (84 - this.speed) * damping(dt, 1.6);
     this.distance += this.speed * dt;
-    this.speed *= Math.exp(-dt * 1.25);
-    this.boost *= Math.exp(-dt * 5);
-    this.impactFlash *= Math.exp(-dt * 9);
-    this.padFlash *= Math.exp(-dt * 4.3);
-    this.flipFlash *= Math.exp(-dt * 5.5);
+    this.offset *= Math.exp(-dt * 2.6);
+    this.bank *= Math.exp(-dt * 5);
+    this.boost *= Math.exp(-dt * 6);
+    this.impactFlash *= Math.exp(-dt * 22);
     this.stepFlip(dt);
     this.updateExhaust();
   }
@@ -206,13 +203,13 @@ export class Player extends TrackCraft {
 
   private updateExhaust(): void {
     const output = Math.min(1, this.speed / 60);
-    this.trailMaterial.alpha = 0.22 + 0.47 * output + 0.23 * this.boost;
-    this.trailMaterial.emissiveColor.set(0.04 + 0.16 * this.boost, 0.60 + 0.65 * this.boost,
-      0.58 + 0.70 * this.boost);
+    this.trailMaterial.alpha = 0.18 + 0.46 * output + 0.15 * this.boost;
+    this.trailMaterial.emissiveColor.set(0.11 + 0.09 * this.boost, 0.64 + 0.22 * this.boost,
+      0.71 + 0.22 * this.boost);
     for (const { mesh } of this.trails) {
-      mesh.diameter = 0.08 + 0.06 * output + 0.11 * this.boost;
+      mesh.diameter = 0.055 + 0.04 * output + 0.045 * this.boost;
       mesh.isVisible = this.speed > 1.5;
     }
-    for (const emitter of this.emitters) emitter.emissiveIntensity = 1 + 1.12 * this.boost;
+    for (const emitter of this.emitters) emitter.emissiveIntensity = 0.95 + 0.54 * this.boost;
   }
 }
