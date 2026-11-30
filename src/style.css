@@ -1,0 +1,225 @@
+:root {
+  color: #edf5ff;
+  background: #080a14;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-synthesis: none;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+[hidden] { display: none !important; }
+
+#race {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+}
+
+.hud {
+  --accent: #54f0dc;
+  --accent-glow: #17e3cd50;
+  --muted: #a5aec9;
+  --hairline: #c2d3f033;
+  --inset: clamp(17px, 3vw, 46px);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #060817b0 0, transparent 19%, transparent 81%, #060817ba 100%),
+    linear-gradient(90deg, #080b191e, transparent 28%, transparent 72%, #080b191e);
+}
+
+.hud::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--scrape, 0);
+  box-shadow: inset 0 0 34px #ff93422b;
+}
+
+.hud[data-side="underside"] { --accent: #ff81ad; --accent-glow: #ff478b50; }
+.race-header, .race-footer {
+  position: absolute;
+  left: var(--inset);
+  right: var(--inset);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.race-header {
+  inset-block-start: clamp(16px, 3.9vh, 34px);
+  align-items: start;
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 17px;
+}
+
+.identity { display: grid; width: max-content; gap: 2px; }
+.wordmark {
+  position: relative;
+  font-family: "Bahnschrift", "Arial Black", sans-serif;
+  font-size: clamp(27px, 3vw, 42px);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.105em;
+  line-height: 0.96;
+  padding-right: 28px;
+}
+
+.wordmark span {
+  position: absolute;
+  right: 0;
+  top: 0.12em;
+  width: 17px;
+  height: 13px;
+  border-top: 2px solid var(--accent);
+  border-right: 2px solid var(--accent);
+  transform: skewX(-17deg);
+}
+
+.identity-caption, .instrument-label, .lap-instrument label, #drive {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.identity-caption { margin-top: 5px; }
+.lap-instrument { width: clamp(94px, 21vw, 340px); text-align: center; }
+.lap-instrument label { display: block; margin-bottom: 8px; }
+#lap { color: #f3fbff; font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 22px; margin-left: 6px; }
+progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  appearance: none;
+  color: var(--accent);
+  background: #b1c3e735;
+  border: 0;
+}
+
+progress::-webkit-progress-bar { background: #b1c3e735; }
+progress::-webkit-progress-value { background: var(--accent); box-shadow: 0 0 9px var(--accent-glow); }
+progress::-moz-progress-bar { background: var(--accent); }
+.lap-ticks { display: flex; margin-top: 4px; justify-content: space-between; }
+.lap-ticks i { width: 1px; height: 4px; background: var(--hairline); }
+.polarity-instrument { display: grid; gap: 6px; justify-items: end; min-width: 0; }
+.polarity-reading { color: var(--accent); display: flex; align-items: center; gap: 8px; }
+#polarity { font-size: clamp(12px, 1.4vw, 18px); font-weight: 750; letter-spacing: 0.11em; }
+.polarity-icon {
+  width: 11px;
+  height: 11px;
+  display: block;
+  border-top: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  transform: translateY(3px) rotate(45deg);
+  transition: transform 0.25s ease;
+}
+.hud[data-side="underside"] .polarity-icon { transform: translateY(-3px) rotate(225deg); }
+
+.launch-prompt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border: 1px solid #9cb6dd49;
+  background: #0a1024df;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.race-footer { inset-block-end: clamp(17px, 4vh, 37px); align-items: end; }
+.speed-instrument {
+  width: max-content;
+  min-width: clamp(132px, 17vw, 220px);
+  display: grid;
+  gap: 5px;
+  border-bottom: 1px solid var(--accent);
+  padding-block-end: 8px;
+}
+.speed-reading { display: flex; align-items: baseline; gap: 8px; }
+#speed {
+  font-family: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+  font-size: clamp(42px, 7vw, 88px);
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.90;
+  letter-spacing: -0.075em;
+  text-shadow: 0 0 24px #88bdff36;
+}
+.speed-reading span { font-size: 12px; color: #b1bcda; white-space: nowrap; }
+#drive { color: var(--accent); }
+.hud[data-boost="true"] #drive { color: #fff1b0; text-shadow: 0 0 10px #ffd15e9e; }
+.keyboard-guide { display: flex; justify-content: center; flex-wrap: wrap; row-gap: 7px; }
+.keyboard-guide > div {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 10px;
+  color: #c1cae0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.keyboard-guide > div + div { border-left: 1px solid var(--hairline); }
+.keyboard-guide span { margin-left: 3px; }
+kbd {
+  color: #eef9ff;
+  font: 650 10px/1 "Segoe UI", sans-serif;
+  display: inline-grid;
+  min-width: 19px;
+  height: 19px;
+  place-items: center;
+  background: #1d2c433d;
+  border: 1px solid #a8c1ec55;
+  padding: 0 4px;
+}
+
+.loading {
+  position: fixed;
+  display: grid;
+  inset: 0;
+  place-items: center;
+  background: radial-gradient(ellipse at 51% 58%, #171534, #080a15 71%);
+  text-align: center;
+}
+.loading-panel { width: min(400px, 86vw); }
+.loading-panel h1 {
+  margin: 17px 0 9px;
+  font: italic 800 clamp(42px, 7vw, 72px)/0.95 "Bahnschrift", "Arial Black", sans-serif;
+  letter-spacing: -0.09em;
+}
+.loading-panel p { margin: 0; font-size: 13px; color: #b6c0db; line-height: 1.5; }
+.loading-orbit {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #506086;
+  border-top: 2px solid #5cebdc;
+  border-radius: 50%;
+  animation: orbit 0.85s linear infinite;
+}
+.loading[data-error="true"] .loading-orbit { display: none; }
+@keyframes orbit { to { transform: rotate(1turn); } }
+
+@media (max-width: 720px) {
+  .race-header { padding-bottom: 11px; }
+  .identity-caption, .instrument-label { font-size: 9px; letter-spacing: 0.10em; }
+  .race-footer { grid-template-columns: 1fr; gap: 17px; }
+  .keyboard-guide { justify-content: start; }
+  .keyboard-guide > div { padding: 0 7px; }
+  .keyboard-guide > div:first-child { padding-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-orbit { animation: none; }
+  .polarity-icon { transition: none; }
+}

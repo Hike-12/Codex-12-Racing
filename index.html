@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080a14" />
+    <link rel="icon" href="data:," />
+    <title>INVERT — Orbital Circuit</title>
+  </head>
+  <body>
+    <canvas id="race" aria-label="INVERT orbital race"></canvas>
+    <main id="hud" class="hud" data-side="top" data-boost="false" hidden>
+      <header class="race-header">
+        <div class="identity">
+          <span class="wordmark">INVERT<span></span></span>
+          <span class="identity-caption">Orbital circuit</span>
+        </div>
+        <div class="lap-instrument">
+          <label for="lap">Lap <output id="lap">01</output></label>
+          <progress id="track-position" max="1" value="0" aria-label="Lap progress"></progress>
+          <div class="lap-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="polarity-instrument">
+          <span class="instrument-label">Polarity</span>
+          <div class="polarity-reading"><span class="polarity-icon" aria-hidden="true"></span><output id="polarity">TOPSIDE</output></div>
+        </div>
+      </header>
+
+      <div id="launch" class="launch-prompt"><kbd>W</kbd><span>Hold to launch</span></div>
+
+      <footer class="race-footer">
+        <div class="speed-instrument">
+          <div class="speed-reading"><output id="speed" aria-label="Speed in kilometers per hour">000</output><span>km/h</span></div>
+          <output id="drive">CRUISE</output>
+        </div>
+        <div class="keyboard-guide" aria-label="Keyboard controls">
+          <div><kbd>W</kbd><kbd>S</kbd><span>Throttle / brake</span></div>
+          <div><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
+          <div><kbd>Space</kbd><span>Flip</span></div>
+          <div><kbd>Shift</kbd><span>Boost</span></div>
+        </div>
+      </footer>
+    </main>
+
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <div class="loading-panel">
+        <span class="loading-orbit" aria-hidden="true"></span>
+        <h1 id="load-title">INVERT</h1>
+        <p id="load-detail">Preparing WebGL 2</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
