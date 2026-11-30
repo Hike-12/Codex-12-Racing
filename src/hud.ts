@@ -43,6 +43,7 @@ export class Hud {
   private readonly replay = element("replay", HTMLButtonElement);
   private noticeTime = 0;
   readonly sound = element("sound", HTMLButtonElement);
+  readonly touchControls = element("touch-controls", HTMLDivElement);
 
   constructor(onLaunch: () => void, onReplay: () => void, signal: AbortSignal) {
     this.launch.addEventListener("click", () => {
@@ -60,6 +61,13 @@ export class Hud {
   setSound(enabled: boolean): void {
     this.sound.setAttribute("aria-pressed", String(enabled));
     this.sound.textContent = enabled ? "Sound on" : "Sound off";
+  }
+
+  setTouchMode(touch: boolean): void {
+    document.documentElement.dataset.input = touch ? "touch" : "keyboard";
+    this.touchControls.hidden = !touch;
+    this.launch.textContent = touch ? "Tap to launch" : "Press Space to launch";
+    this.replay.textContent = touch ? "Tap to race again" : "Press R to race again";
   }
 
   reset(): void {

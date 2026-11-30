@@ -10,51 +10,14 @@ import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import type { Scene } from "@babylonjs/core/scene";
+import type { DriveInput } from "./input";
 import type { Obstacles } from "./obstacles";
 import type { Circuit } from "./track";
 import { TrackCraft, craftScale, damping, exhaust, resetExhaust } from "./vehicle";
 import type { ExhaustTrail } from "./vehicle";
 
-const controls = new Set(["KeyW", "ArrowUp", "KeyS", "ArrowDown", "KeyA", "ArrowLeft",
-  "KeyD", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"]);
 const cruise = 103;
 const overdrive = 149;
-
-export class Keyboard {
-  private readonly keys = new Set<string>();
-  private flipQueued = false;
-
-  constructor(signal: AbortSignal) {
-    window.addEventListener("keydown", event => {
-      if (!controls.has(event.code) || (event.code === "Space" && event.target instanceof HTMLButtonElement)) return;
-      event.preventDefault();
-      if (event.code === "Space" && !event.repeat && !this.keys.has("Space")) this.flipQueued = true;
-      this.keys.add(event.code);
-    }, { signal });
-    window.addEventListener("keyup", event => {
-      if (!controls.has(event.code)) return;
-      this.keys.delete(event.code);
-    }, { signal });
-    window.addEventListener("blur", () => {
-      this.keys.clear();
-      this.flipQueued = false;
-    }, { signal });
-  }
-
-  get throttle(): boolean { return this.keys.has("KeyW") || this.keys.has("ArrowUp"); }
-  get brake(): boolean { return this.keys.has("KeyS") || this.keys.has("ArrowDown"); }
-  get boost(): boolean { return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"); }
-  get steering(): number {
-    return Number(this.keys.has("KeyD") || this.keys.has("ArrowRight"))
-      - Number(this.keys.has("KeyA") || this.keys.has("ArrowLeft"));
-  }
-
-  takeFlip(): boolean {
-    const requested = this.flipQueued;
-    this.flipQueued = false;
-    return requested;
-  }
-}
 
 export class Player extends TrackCraft {
   readonly body: PhysicsBody;
@@ -118,7 +81,7 @@ export class Player extends TrackCraft {
     resetExhaust(this.trails);
   }
 
-  update(dt: number, keys: Keyboard): { flipped: boolean; rail: boolean; boostStarted: boolean } {
+  update(dt: number, keys: DriveInput): { flipped: boolean; rail: boolean; boostStarted: boolean } {
     const flipped = keys.takeFlip() && this.flip();
     this.stepFlip(dt);
     this.impactFlash *= Math.exp(-dt * 22);

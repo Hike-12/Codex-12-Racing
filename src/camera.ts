@@ -32,21 +32,27 @@ export class RaceCamera {
   private kickEndsAt = 0;
   private kickFov = 0;
   private kickFringe = 0;
+  private portrait = 0;
 
   constructor(private readonly camera: FreeCamera, private readonly circuit: Circuit) {}
+
+  setAspect(aspect: number): void {
+    this.portrait = Math.max(0, Math.min(1, (1 - aspect) * 1.85));
+  }
 
   orbit(player: Player, dt: number): void {
     this.orbitTime += dt;
     this.circuit.frameAt(player.distance + 6, this.behind);
     const { normal, tangent, binormal, position } = this.behind;
     const azimuth = 0.89 + this.orbitTime * 0.115;
-    this.camera.position.copyFrom(position).addInPlace(tangent.scale(-Math.cos(azimuth) * 21))
-      .addInPlace(binormal.scale(Math.sin(azimuth) * 21))
-      .addInPlace(normal.scale(4.0 + Math.sin(this.orbitTime * 0.26) * 0.45));
+    const orbitRadius = 21 + this.portrait * 7;
+    this.camera.position.copyFrom(position).addInPlace(tangent.scale(-Math.cos(azimuth) * orbitRadius))
+      .addInPlace(binormal.scale(Math.sin(azimuth) * orbitRadius))
+      .addInPlace(normal.scale(4.0 + this.portrait + Math.sin(this.orbitTime * 0.26) * 0.45));
     this.camera.upVector.copyFrom(normal);
     this.focus.copyFrom(position).addInPlace(normal.scale(1.65)).addInPlace(tangent.scale(2.4));
     this.aim();
-    this.camera.fov = 51 * degrees;
+    this.camera.fov = (51 + this.portrait * 16) * degrees;
     this.fringe = 0;
   }
 
@@ -78,18 +84,19 @@ export class RaceCamera {
     const roll = Math.PI * this.flip;
     const cos = Math.cos(roll);
     const sin = -Math.sin(roll);
-    this.circuit.frameAt(player.distance - 10.4 - player.boost * 1.5, this.behind);
+    this.circuit.frameAt(player.distance - 10.4 - this.portrait * 2.6 - player.boost * 1.5, this.behind);
     const { normal, binormal, position } = this.behind;
     this.up.set(normal.x * cos + binormal.x * sin, normal.y * cos + binormal.y * sin,
       normal.z * cos + binormal.z * sin);
     // Move out beyond the rail as the camera rolls from one face to the other.
-    const radius = 4.85 + 5.95 * sin * sin;
+    const radius = 4.85 + this.portrait * 0.65 + 5.95 * sin * sin;
     const lane = player.offset * 0.61 * Math.abs(cos);
     this.eye.copyFrom(position).addInPlace(this.up.scale(radius)).addInPlace(binormal.scale(lane));
-    this.goal.copyFrom(player.node.position).addInPlace(player.frame.tangent.scale(13.6))
+    this.goal.copyFrom(player.node.position).addInPlace(player.frame.tangent.scale(13.6 + this.portrait * 2))
       .addInPlace(this.up.scale(1.25));
+    const chaseFov = 65 + this.portrait * 13;
     if (this.sweep) {
-      this.gridSweep(this.sweep, normal, binormal);
+      this.gridSweep(this.sweep, normal, binormal, chaseFov);
       return;
     }
 
@@ -105,10 +112,11 @@ export class RaceCamera {
     this.aim();
     const pulse = (Math.max(0, this.kickEndsAt - performance.now()) / kickMilliseconds) ** 2;
     this.fringe = this.kickFringe * pulse;
-    this.camera.fov = Math.min(85, 65 + player.boost * 20 + this.kickFov * pulse) * degrees;
+    this.camera.fov = Math.min(85 + this.portrait * 9,
+      chaseFov + player.boost * (20 - this.portrait * 4) + this.kickFov * pulse) * degrees;
   }
 
-  private gridSweep(shot: GridSweep, normal: Vector3, binormal: Vector3): void {
+  private gridSweep(shot: GridSweep, normal: Vector3, binormal: Vector3, chaseFov: number): void {
     const t = Math.min(1, (performance.now() - shot.startedAt) / sweepMilliseconds);
     const ease = t * t * (3 - 2 * t);
     const arc = Math.sin(Math.PI * t);
@@ -119,7 +127,7 @@ export class RaceCamera {
     Vector3.LerpToRef(shot.target, this.goal, ease, this.focus);
     Vector3.LerpToRef(shot.up, this.up, ease, this.camera.upVector);
     this.aim();
-    this.camera.fov = shot.fov + (65 * degrees - shot.fov) * ease;
+    this.camera.fov = shot.fov + (chaseFov * degrees - shot.fov) * ease;
     this.fringe = 0;
     if (t === 1) this.sweep = undefined;
   }

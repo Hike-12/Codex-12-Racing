@@ -5,6 +5,11 @@
   --cyan: #9de8ed;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   --edge: clamp(12px, 1.55vw, 24px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --edge-left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+  --edge-right: calc(var(--edge) + env(safe-area-inset-right, 0px));
+  --touch-height: clamp(49px, 7.7vw, 65px);
   color: var(--ink);
   background: #080a12;
   color-scheme: dark;
@@ -12,9 +17,15 @@
 }
 
 * { box-sizing: border-box; }
-html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 [hidden] { display: none !important; }
-#race { display: block; width: 100%; height: 100%; touch-action: none; }
+html, #race, .touch-controls, .touch-key, .text-action {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#race { display: block; width: 100%; height: 100%; }
 
 .hud, .title-screen, .finish {
   position: fixed;
@@ -41,7 +52,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 }
 
 .title-screen {
-  top: 15%;
+  top: max(15%, calc(var(--safe-top) + 22px));
   left: 50%;
   width: max-content;
   transform: translateX(-50%);
@@ -69,12 +80,13 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 .hud[data-side="underside"] { --accent: #ef95b6; }
 .race-header, .race-footer {
   position: absolute;
-  inset-inline: var(--edge);
+  left: var(--edge-left);
+  right: var(--edge-right);
   display: flex;
   justify-content: space-between;
 }
 
-.race-header { top: clamp(11px, 2vh, 20px); align-items: flex-start; }
+.race-header { top: calc(var(--safe-top) + clamp(11px, 2vh, 20px)); align-items: flex-start; }
 .race-readings { display: flex; gap: 17px; }
 .rank-instrument { min-width: 79px; padding-right: 14px; border-right: 1px solid var(--hairline); }
 .rank-instrument output { display: block; font-size: 23px; margin-top: 2px; }
@@ -121,7 +133,8 @@ progress::-moz-progress-bar { background: var(--accent); }
 .sound-toggle { color: var(--secondary); font-size: 9px; letter-spacing: 0.13em; }
 .sound-toggle[aria-pressed="false"] { color: #a1a9b7; }
 
-.race-footer { bottom: clamp(12px, 1.8vh, 19px); align-items: flex-end; }
+.race-footer { bottom: calc(var(--safe-bottom) + clamp(12px, 1.8vh, 19px)); align-items: flex-end; }
+[data-input="touch"] .race-footer { bottom: calc(var(--safe-bottom) + var(--touch-height) + 19px); }
 .speed-instrument { min-width: 132px; padding: 0 0 5px; border-bottom: 1px solid var(--hairline); }
 .speed-reading { display: flex; align-items: baseline; gap: 6px; }
 .speed-reading output {
@@ -164,8 +177,54 @@ progress::-moz-progress-bar { background: var(--accent); }
   transition: opacity 0.5s ease;
 }
 .controls-hint.is-hidden { opacity: 0; }
+[data-input="touch"] .controls-hint { display: none; }
 
-.finish { top: 11%; left: clamp(16px, 3vw, 48px); }
+.touch-controls {
+  position: absolute;
+  left: var(--edge-left);
+  right: var(--edge-right);
+  bottom: calc(var(--safe-bottom) + 7px);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.touch-bank { display: flex; gap: clamp(4px, 1.4vw, 13px); }
+.touch-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  width: clamp(45px, 9vw, 73px);
+  height: var(--touch-height);
+  padding: 0 2px;
+  pointer-events: auto;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  text-shadow: 0 1px 5px #050608;
+  font: 750 clamp(9px, 1.45vw, 12px)/1 "Segoe UI", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-key span { font: 700 17px/1 var(--mono); }
+.touch-key[data-drive="brake"] { color: #efd6ba; }
+.touch-key[data-active="true"],
+.touch-key:focus-visible {
+  color: var(--accent);
+  border-top-color: currentColor;
+  outline: none;
+}
+.touch-key[data-active="true"] { transform: translateY(1px); }
+[data-input="touch"] .text-action { min-height: 44px; }
+[data-input="touch"] .sound-toggle { align-self: start; margin-top: -6px; }
+
+.finish { top: max(11%, calc(var(--safe-top) + 16px)); left: var(--edge-left); right: var(--edge-right); }
+.finish-content { width: max-content; max-width: 100%; }
 .finish h1 { font-size: clamp(58px, 8vw, 108px); }
 .finish-results {
   display: grid;
@@ -194,6 +253,12 @@ progress::-moz-progress-bar { background: var(--accent); }
   .race-times { gap: 5px; }
   .race-times output { min-width: 36px; font-size: 9px; }
   .controls-hint { bottom: 52px; font-size: 8px; letter-spacing: 0.06em; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .title-screen { top: max(8%, calc(var(--safe-top) + 9px)); }
+  .title-screen h1 { font-size: clamp(60px, 11vw, 121px); }
+  [data-input="touch"] .race-footer { bottom: calc(var(--safe-bottom) + var(--touch-height) + 12px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

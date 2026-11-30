@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#080a14" />
     <link rel="icon" href="data:," />
     <title>INVERT — Orbital Circuit</title>
@@ -49,6 +49,18 @@
           <progress id="boost-energy" max="100" value="100"></progress>
         </div>
       </footer>
+
+      <div id="touch-controls" class="touch-controls" role="group" aria-label="Touch driving controls" hidden>
+        <div class="touch-bank" role="group" aria-label="Steering">
+          <button class="touch-key" type="button" data-drive="left" aria-label="Steer left"><span aria-hidden="true">‹</span>Left</button>
+          <button class="touch-key" type="button" data-drive="right" aria-label="Steer right">Right<span aria-hidden="true">›</span></button>
+        </div>
+        <div class="touch-bank" role="group" aria-label="Race actions">
+          <button class="touch-key" type="button" data-drive="flip" aria-label="Flip polarity">Flip</button>
+          <button class="touch-key" type="button" data-drive="boost" aria-label="Boost">Boost</button>
+          <button class="touch-key" type="button" data-drive="brake" aria-label="Hold to brake">Brake</button>
+        </div>
+      </div>
     </main>
 
     <section id="finish" class="finish" aria-labelledby="finish-title" hidden>

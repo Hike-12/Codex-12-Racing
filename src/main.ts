@@ -13,7 +13,8 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DracoDecoder } from "@babylonjs/core/Meshes/Compression/dracoDecoder";
 import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
-import { Keyboard, Player } from "./player";
+import { Player } from "./player";
+import { ArcadeInput } from "./input";
 import { Circuit } from "./track";
 import { RaceCamera } from "./camera";
 import { addOrbitalSky } from "./sky";
@@ -37,13 +38,26 @@ async function start(): Promise<void> {
     powerPreference: "high-performance" });
   if (!gl) throw new Error("INVERT needs WebGL 2. Enable hardware acceleration and reload.");
   const engine = new Engine(gl, false, { audioEngine: false });
+  const coarse = window.matchMedia("(pointer: coarse)");
+  let touchRendering = coarse.matches;
   const resize = () => {
-    engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
+    const scaling = 1 / Math.min(window.devicePixelRatio || 1, touchRendering ? 1.25 : 1.5);
+    if (engine.getHardwareScalingLevel() !== scaling) engine.setHardwareScalingLevel(scaling);
     engine.resize();
   };
-  resize();
   const lifetime = new AbortController();
-  window.addEventListener("resize", resize, { signal: lifetime.signal });
+  let pendingResize = 0;
+  const scheduleResize = () => {
+    if (pendingResize) return;
+    pendingResize = requestAnimationFrame(() => {
+      pendingResize = 0;
+      resize();
+    });
+  };
+  resize();
+  window.addEventListener("resize", scheduleResize, { signal: lifetime.signal });
+  window.addEventListener("orientationchange", scheduleResize, { signal: lifetime.signal });
+  window.visualViewport?.addEventListener("resize", scheduleResize, { signal: lifetime.signal });
   const audio = new RaceAudio();
   let launch = false;
   let restart = false;
@@ -61,12 +75,17 @@ async function start(): Promise<void> {
       if (event.code === "KeyR") restart = true;
     }
   }, { signal: lifetime.signal });
+  window.addEventListener("touchstart", () => {
+    if (navigator.userActivation?.isActive) audio.unlock();
+  }, { passive: true, signal: lifetime.signal });
+  window.addEventListener("touchend", () => audio.unlock(), { passive: true, signal: lifetime.signal });
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   scene.clearColor = new Color4(0.017, 0.027, 0.06, 1);
   scene.skipPointerMovePicking = true;
   scene.onDisposeObservable.addOnce(() => {
     lifetime.abort();
+    if (pendingResize) cancelAnimationFrame(pendingResize);
     audio.dispose();
   });
   if (import.meta.hot) import.meta.hot.dispose(() => engine.dispose());
@@ -86,14 +105,17 @@ async function start(): Promise<void> {
   rim.diffuse = new Color3(0.80, 0.88, 1);
   rim.intensity = 0.98;
   const updateSky = addOrbitalSky(scene);
-  const glow = new GlowLayer("Localized emitter glow", scene, { mainTextureRatio: 0.30, blurKernelSize: 18 });
+  const glow = new GlowLayer("Localized emitter glow", scene, {
+    mainTextureRatio: touchRendering ? 0.24 : 0.30,
+    blurKernelSize: 18,
+  });
   glow.intensity = 0.28;
   const pipeline = new DefaultRenderingPipeline("Race post-processing", false, scene, [camera], false);
   pipeline.samples = 1;
   pipeline.imageProcessingEnabled = false;
   pipeline.bloomEnabled = true;
   pipeline.bloomThreshold = 0.93;
-  pipeline.bloomScale = 0.29;
+  pipeline.bloomScale = touchRendering ? 0.22 : 0.29;
   pipeline.bloomWeight = 0.10;
   pipeline.bloomKernel = 24;
   pipeline.fxaaEnabled = true;
@@ -127,16 +149,40 @@ async function start(): Promise<void> {
     ]);
     const sparks = new Sparks(scene);
     const director = new RaceCamera(camera, circuit);
+    const resizeCamera = () => director.setAspect(canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    engine.onResizeObservable.add(resizeCamera);
+    resizeCamera();
     director.orbit(player, 0);
-    const keys = new Keyboard(lifetime.signal);
     await scene.whenReadyAsync();
 
-    const display = new Hud(() => {
+    const requestLaunch = () => {
       audio.unlock();
       launch = true;
-    }, () => { restart = true; }, lifetime.signal);
+    };
+    const display = new Hud(requestLaunch, () => { restart = true; }, lifetime.signal);
     hud = display;
     display.setSound(audio.enabled);
+    const input = new ArcadeInput(display.touchControls, coarse, touch => {
+      display.setTouchMode(touch);
+      touchRendering = touch;
+      scheduleResize();
+    }, lifetime.signal);
+    let menuTouch: { pointer: number; phase: "title" | "finished" } | undefined;
+    canvas.addEventListener("pointerdown", event => {
+      const phase = race.phase.kind;
+      if (event.pointerType === "touch" && (phase === "title" || phase === "finished")) {
+        menuTouch = { pointer: event.pointerId, phase };
+      }
+    }, { signal: lifetime.signal });
+    canvas.addEventListener("pointerup", event => {
+      if (menuTouch?.pointer !== event.pointerId) return;
+      if (menuTouch.phase === race.phase.kind) {
+        if (menuTouch.phase === "title") requestLaunch();
+        else restart = true;
+      }
+      menuTouch = undefined;
+    }, { signal: lifetime.signal });
+    canvas.addEventListener("pointercancel", () => { menuTouch = undefined; }, { signal: lifetime.signal });
     display.sound.addEventListener("click", event => {
       toggleAudio();
       if (event.detail > 0) display.sound.blur();
@@ -146,7 +192,7 @@ async function start(): Promise<void> {
     engine.runRenderLoop(() => {
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
       if (race.phase.kind === "title") {
-        const space = keys.takeFlip();
+        const space = input.takeFlip();
         if (launch || space) {
           race.launch();
           director.launch(player, false);
@@ -158,6 +204,7 @@ async function start(): Promise<void> {
         player.reset(circuit.startLine - 22, 0);
         rivals.reset();
         sparks.reset();
+        input.clearTouch();
         display.reset();
         victoryTime = 0;
         director.launch(player, true);
@@ -167,7 +214,7 @@ async function start(): Promise<void> {
       if (step > 0) {
         const previous = player.distance;
         const oldLane = player.offset;
-        const { flipped, rail, boostStarted } = player.update(step, keys);
+        const { flipped, rail, boostStarted } = player.update(step, input);
         if (boostStarted) director.kick(7, 5.5);
         if (flipped) {
           audio.flip(player.polarity);
@@ -203,7 +250,7 @@ async function start(): Promise<void> {
         }
         race.advance(step, previous, player.distance, time => rivals.finishingRank(time));
       } else {
-        keys.takeFlip();
+        input.takeFlip();
         if (race.phase.kind === "finished") {
           player.victory(dt, obstacles);
           player.place();
