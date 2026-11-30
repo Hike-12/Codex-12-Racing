@@ -1,6 +1,6 @@
 # INVERT texture sources
 
-All maps are seamless 512 × 512 JPEGs resized from 1K originals. Normal maps use the OpenGL tangent-space convention. Treat normal and roughness maps as linear data and the albedo as sRGB.
+All maps are seamless 512 × 512 JPEGs resized from 1K originals. Normal maps use the OpenGL tangent-space convention. Treat normal and roughness maps as linear data and the albedo as sRGB. Carbon roughness was raised to a satin range for the chassis.
 
 | Files | Source | License |
 | --- | --- | --- |
